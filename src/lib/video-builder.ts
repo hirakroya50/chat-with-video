@@ -10,8 +10,7 @@ const TARGET_WIDTH = 1080
 const TARGET_HEIGHT = 1920
 const TARGET_DURATION = 8
 
-// macOS default font path — configure FONT_PATH for other platforms as needed
-const FONT_PATH = '/System/Library/Fonts/Helvetica.ttc'
+const FONT_PATH = process.env.FONT_PATH || '/System/Library/Fonts/Helvetica.ttc'
 
 function ensureDir(dir: string): Promise<void> {
   return fs.mkdir(dir, { recursive: true }).then(() => {})
