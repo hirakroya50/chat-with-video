@@ -35,19 +35,46 @@ export async function buildVideo(config: VideoConfig): Promise<string> {
   const audioPath = path.join(OUTPUT_DIR, `${jobId}_audio.mp3`)
   const tempFiles: string[] = [bgPath]
 
-  const gifPaths = await Promise.all(
-    config.gifs.slice(0, 2).map((gif, i) => {
-      const dest = path.join(OUTPUT_DIR, `${jobId}_gif${i}.gif`)
-      tempFiles.push(dest)
-      return downloadFile(gif.url, dest).then(() => dest)
+  const gifPaths = (
+    await Promise.all(
+      config.gifs.slice(0, 2).map((gif, i) => {
+        const dest = path.join(OUTPUT_DIR, `${jobId}_gif${i}.gif`)
+        tempFiles.push(dest)
+        return downloadFile(gif.url, dest)
+          .then(() => dest)
+          .catch(() => {
+            console.warn(`GIF download failed: ${gif.url}`)
+            return null as string | null
+          })
+      })
+    )
+  ).filter((p): p is string => p !== null)
+
+  try {
+    await downloadFile(config.background.url, bgPath)
+  } catch {
+    console.warn('Background download failed, generating fallback color video')
+    await new Promise<void>((resolve, reject) => {
+      ffmpeg()
+        .input(`color=c=0x1a1a2e:s=${TARGET_WIDTH}x${TARGET_HEIGHT}:d=${TARGET_DURATION}`)
+        .inputFormat('lavfi')
+        .noAudio()
+        .output(bgPath)
+        .on('end', () => resolve())
+        .on('error', reject)
+        .save(bgPath)
     })
-  )
+  }
 
-  await downloadFile(config.background.url, bgPath)
-
+  let hasAudio = false
   if (config.audio) {
-    await downloadFile(config.audio.url, audioPath)
-    tempFiles.push(audioPath)
+    try {
+      await downloadFile(config.audio.url, audioPath)
+      tempFiles.push(audioPath)
+      hasAudio = true
+    } catch {
+      console.warn('Audio download failed, proceeding without audio')
+    }
   }
 
   // Write text to temp files for safe FFmpeg drawtext usage (avoids shell escaping issues)
@@ -133,7 +160,7 @@ export async function buildVideo(config: VideoConfig): Promise<string> {
 
     const outputMaps = ['-map', `[${currentInput}]`]
 
-    if (config.audio) {
+    if (hasAudio) {
       command = command
         .input(audioPath)
         .audioCodec('aac')
