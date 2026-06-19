@@ -25,5 +25,9 @@ export async function analyzeProduct(text: string): Promise<ProductAnalysis> {
   // Strip possible markdown code fences
   const cleaned = raw.replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '')
 
-  return JSON.parse(cleaned) as ProductAnalysis
+  try {
+    return JSON.parse(cleaned) as ProductAnalysis
+  } catch {
+    throw new Error('Failed to parse Gemini response as JSON')
+  }
 }
