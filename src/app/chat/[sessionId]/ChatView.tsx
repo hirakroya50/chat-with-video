@@ -26,18 +26,19 @@ export function ChatView({ sessionId }: { sessionId: string }) {
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
   const [videoStatus, setVideoStatus] = useState<VideoGenStatus>({ progress: null })
-  const [genStarted, setGenStarted] = useState(false)
+  const [genRound, setGenRound] = useState(0)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!genStarted) return
+    if (genRound === 0) return
+    setVideoStatus({ progress: 'analyzing' })
     const t1 = setTimeout(() => setVideoStatus({ progress: 'fetching' }), 2000)
     const t2 = setTimeout(() => setVideoStatus({ progress: 'rendering' }), 4000)
     return () => {
       clearTimeout(t1)
       clearTimeout(t2)
     }
-  }, [genStarted])
+  }, [genRound])
 
   async function loadMessages() {
     const res = await fetch(`/api/chat/sessions/${sessionId}`)
@@ -77,8 +78,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
     const userMsg = await msgRes.json()
     setMessages(prev => [...prev, userMsg])
 
-    setVideoStatus({ progress: 'analyzing' })
-    setGenStarted(true)
+    setGenRound(prev => prev + 1)
 
     const genRes = await fetch('/api/generate-video', {
       method: 'POST',
