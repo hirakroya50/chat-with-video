@@ -6,7 +6,7 @@ import { ChatView } from './ChatView'
 export default async function SessionPage({
   params,
 }: {
-  params: { sessionId: string }
+  params: Promise<{ sessionId: string }>
 }) {
   const session = await auth()
 
@@ -14,9 +14,11 @@ export default async function SessionPage({
     redirect('/auth/signin')
   }
 
+  const { sessionId } = await params
+
   return (
     <ChatLayout>
-      <ChatView sessionId={params.sessionId} />
+      <ChatView sessionId={sessionId} />
     </ChatLayout>
   )
 }

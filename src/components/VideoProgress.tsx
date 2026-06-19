@@ -21,7 +21,7 @@ export function VideoProgress({ status, error }: VideoProgressProps) {
       {steps.map((step, i) => {
         const isActive = status === step.key
         const isDone = currentIndex > i || status === 'done'
-        const isError = status === 'error' && i === currentIndex
+        const isError = status === 'error' && i >= currentIndex
 
         return (
           <div key={step.key} className="flex items-center gap-2 mb-2 last:mb-0">
