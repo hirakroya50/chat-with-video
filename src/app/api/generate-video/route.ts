@@ -1,10 +1,11 @@
+import path from 'path'
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { analyzeProduct } from '@/lib/deepseek'
 import { searchBackgroundImage } from '@/lib/pexels'
 import { searchGifs } from '@/lib/giphy'
-import { searchMusic } from '@/lib/pixabay'
+import { generateNarration } from '@/lib/tts'
 import { buildVideo } from '@/lib/video-builder'
 
 export async function POST(req: NextRequest) {
@@ -39,12 +40,15 @@ export async function POST(req: NextRequest) {
     // Step 1: AI Analysis
     const analysis = await analyzeProduct(message.content)
 
-    // Step 2: Fetch assets in parallel
-    const [background, gifs, audio] = await Promise.all([
+    // Step 2: Fetch assets in parallel (audio uses TTS narration)
+    const narrationText = `${analysis.tagline}. ${analysis.productName}. ${analysis.description}`
+    const narrationPath = path.join(process.cwd(), 'public', 'generated', `${messageId}_narration.mp3`)
+    const [background, gifs, narration] = await Promise.all([
       searchBackgroundImage(analysis.keywords.join(' ')),
       searchGifs(analysis.keywords.join(' ')),
-      searchMusic(analysis.keywords.join(' '), analysis.vibe),
+      generateNarration(narrationText, narrationPath),
     ])
+    const audio = narration ? { url: narrationPath, duration: narration.duration, title: 'Narration' } : null
 
     if (!background) {
       throw new Error('Could not find suitable background image')
@@ -57,7 +61,7 @@ export async function POST(req: NextRequest) {
     console.log('[analysis] keywords:', analysis.keywords.join(', '))
     console.log('[background] url:', background.url)
     console.log('[gifs] count:', gifs.length, gifs[0]?.url ? `first: ${gifs[0].url}` : 'none')
-    console.log('[audio]', audio ? `title: ${audio.title}, url: ${audio.url}` : 'none')
+    console.log('[audio]', audio ? `title: ${audio.title}, duration: ${audio.duration}s` : 'none (will use synthetic fallback)')
     console.log('===============================\n')
 
     // Step 3: Build video
