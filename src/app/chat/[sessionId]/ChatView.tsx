@@ -3,9 +3,11 @@
 import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Button } from '@/components/ui/button'
 import { ChatMessage } from '@/components/ChatMessage'
 import { ChatInput } from '@/components/ChatInput'
 import { VideoProgress } from '@/components/VideoProgress'
+import { AlertCircle, RefreshCw } from 'lucide-react'
 
 interface Message {
   id: string
@@ -26,6 +28,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
   const [videoStatus, setVideoStatus] = useState<VideoGenStatus>({ progress: null })
+  const [genError, setGenError] = useState<string | null>(null)
   const [genRound, setGenRound] = useState(0)
   const scrollRef = useRef<HTMLDivElement>(null)
 
@@ -59,10 +62,12 @@ export function ChatView({ sessionId }: { sessionId: string }) {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
-  }, [messages, videoStatus])
+  }, [messages, videoStatus, genError])
 
   async function handleSend(content: string) {
     setSending(true)
+    setGenError(null)
+    setVideoStatus({ progress: null })
 
     const msgRes = await fetch(`/api/chat/sessions/${sessionId}/messages`, {
       method: 'POST',
@@ -71,6 +76,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
     })
 
     if (!msgRes.ok) {
+      setGenError('Failed to send message. Please try again.')
       setSending(false)
       return
     }
@@ -91,8 +97,13 @@ export function ChatView({ sessionId }: { sessionId: string }) {
       setMessages(prev => [...prev, data.message])
       setVideoStatus({ progress: 'done' })
     } else {
-      const err = await genRes.json()
-      setVideoStatus({ progress: 'error', error: err.error })
+      let errMsg = 'Video generation failed'
+      try {
+        const err = await genRes.json()
+        errMsg = err.error || errMsg
+      } catch {}
+      setVideoStatus({ progress: 'error', error: errMsg })
+      setGenError(errMsg)
     }
 
     setSending(false)
@@ -109,6 +120,13 @@ export function ChatView({ sessionId }: { sessionId: string }) {
   return (
     <div className="flex-1 flex flex-col">
       <ScrollArea ref={scrollRef} className="flex-1 p-4">
+        {messages.length === 0 && (
+          <div className="flex items-center justify-center h-full">
+            <p className="text-muted-foreground text-center max-w-md">
+              Paste a product URL or describe your product to generate a UGC-style video.
+            </p>
+          </div>
+        )}
         {messages.map((msg) => (
           <ChatMessage
             key={msg.id}
@@ -117,12 +135,31 @@ export function ChatView({ sessionId }: { sessionId: string }) {
             videoUrl={msg.videoUrl}
           />
         ))}
-        {sending && videoStatus.progress && videoStatus.progress !== 'done' && (
+        {(sending || genError) && (
           <div className="flex justify-start mb-4">
-            <VideoProgress
-              status={videoStatus.progress}
-              error={videoStatus.error}
-            />
+            {sending ? (
+              <VideoProgress
+                status={videoStatus.progress || 'analyzing'}
+              />
+            ) : genError ? (
+              <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 max-w-sm">
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-medium text-destructive">Generation failed</p>
+                    <p className="text-sm text-muted-foreground mt-1">{genError}</p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2"
+                      onClick={() => setGenError(null)}
+                    >
+                      <RefreshCw className="h-3 w-3 mr-1" /> Dismiss
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </div>
         )}
       </ScrollArea>

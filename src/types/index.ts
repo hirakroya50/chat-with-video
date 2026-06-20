@@ -27,9 +27,10 @@ export interface AudioAsset {
 }
 
 export interface VideoConfig {
-  background: VideoAsset
+  background: { url: string }
   gifs: GifAsset[]
   audio: AudioAsset | null
+  vibe: string
   text: {
     tagline: string
     productName: string

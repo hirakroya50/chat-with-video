@@ -1,6 +1,7 @@
 'use client'
 
-import { useSession, signIn, signOut } from 'next-auth/react'
+import { useSession, signOut } from 'next-auth/react'
+import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
@@ -12,6 +13,7 @@ import {
 
 export function SignInButton() {
   const { data: session } = useSession()
+  const router = useRouter()
 
   if (session?.user) {
     return (
@@ -37,8 +39,8 @@ export function SignInButton() {
   }
 
   return (
-    <Button variant="outline" size="sm" onClick={() => signIn('github')}>
-      Sign in with GitHub
+    <Button variant="outline" size="sm" onClick={() => router.push('/auth/signin')}>
+      Sign in
     </Button>
   )
 }

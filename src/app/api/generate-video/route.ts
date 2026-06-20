@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { analyzeProduct } from '@/lib/gemini'
-import { searchBackgroundVideo } from '@/lib/pexels'
+import { analyzeProduct } from '@/lib/deepseek'
+import { searchBackgroundImage } from '@/lib/pexels'
 import { searchGifs } from '@/lib/giphy'
 import { searchMusic } from '@/lib/pixabay'
 import { buildVideo } from '@/lib/video-builder'
@@ -41,20 +41,31 @@ export async function POST(req: NextRequest) {
 
     // Step 2: Fetch assets in parallel
     const [background, gifs, audio] = await Promise.all([
-      searchBackgroundVideo(analysis.keywords.join(' ')),
+      searchBackgroundImage(analysis.keywords.join(' ')),
       searchGifs(analysis.keywords.join(' ')),
-      searchMusic(analysis.keywords.join(' ')),
+      searchMusic(analysis.keywords.join(' '), analysis.vibe),
     ])
 
     if (!background) {
-      throw new Error('Could not find suitable background video')
+      throw new Error('Could not find suitable background image')
     }
+
+    console.log('\n=== Video Generation Assets ===')
+    console.log('[analysis] product:', analysis.productName)
+    console.log('[analysis] tagline:', analysis.tagline)
+    console.log('[analysis] description:', analysis.description)
+    console.log('[analysis] keywords:', analysis.keywords.join(', '))
+    console.log('[background] url:', background.url)
+    console.log('[gifs] count:', gifs.length, gifs[0]?.url ? `first: ${gifs[0].url}` : 'none')
+    console.log('[audio]', audio ? `title: ${audio.title}, url: ${audio.url}` : 'none')
+    console.log('===============================\n')
 
     // Step 3: Build video
     const videoUrl = await buildVideo({
       background,
       gifs,
       audio,
+      vibe: analysis.vibe,
       text: {
         tagline: analysis.tagline,
         productName: analysis.productName,
@@ -83,6 +94,7 @@ export async function POST(req: NextRequest) {
       analysis,
     })
   } catch (error) {
+    console.error('[generate-video] Error:', error)
     const errMsg = error instanceof Error ? error.message : 'Video generation failed'
 
     await prisma.generatedVideo.update({

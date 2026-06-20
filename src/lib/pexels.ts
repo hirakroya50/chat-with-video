@@ -1,10 +1,6 @@
-import { VideoAsset } from '@/types'
-
-const PEXELS_BASE = 'https://api.pexels.com/videos'
-
-export async function searchBackgroundVideo(query: string): Promise<VideoAsset | null> {
+export async function searchBackgroundImage(query: string): Promise<{ url: string } | null> {
   const res = await fetch(
-    `${PEXELS_BASE}/search?query=${encodeURIComponent(query)}&per_page=5&orientation=portrait`,
+    `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=1&orientation=portrait`,
     {
       headers: {
         Authorization: process.env.PEXELS_API_KEY!,
@@ -16,21 +12,12 @@ export async function searchBackgroundVideo(query: string): Promise<VideoAsset |
 
   const data = await res.json()
 
-  if (!data.videos?.length) return null
+  if (!data.photos?.length) return null
 
-  const video = data.videos[0]
+  const photo = data.photos[0]
+  const url = photo.src?.portrait || photo.src?.large || photo.src?.medium
 
-  const videoFile = video.video_files?.find(
-    (f: { width: number; height: number; link: string }) =>
-      f.width >= 720 && f.height >= 1280 && f.link
-  ) || video.video_files?.[0]
+  if (!url) return null
 
-  if (!videoFile) return null
-
-  return {
-    url: videoFile.link,
-    width: videoFile.width || video.width,
-    height: videoFile.height || video.height,
-    duration: video.duration,
-  }
+  return { url }
 }
