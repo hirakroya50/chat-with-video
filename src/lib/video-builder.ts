@@ -31,24 +31,6 @@ async function acquireAudio(sourceUrl: string, destPath: string): Promise<void> 
   }
 }
 
-function mixAudio(narrationPath: string, bgMusicPath: string, outputPath: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    ffmpeg()
-      .input(narrationPath)
-      .input(bgMusicPath)
-      .complexFilter([
-        `[1:a]volume=0.35[bg]`,
-        `[0:a][bg]amix=inputs=2:duration=longest:weights=1.8 0.3[a]`,
-      ])
-      .outputOptions(['-map', '[a]'])
-      .audioCodec('libmp3lame')
-      .audioBitrate(128)
-      .on('end', () => resolve())
-      .on('error', reject)
-      .save(outputPath)
-  })
-}
-
 function createTextSvg(tagline: string, productName: string): string {
   const escapedTagline = tagline
     .replace(/&/g, "&amp;")
@@ -287,26 +269,7 @@ export async function buildVideo(config: VideoConfig): Promise<string> {
       await acquireAudio(config.audio.url, audioPath);
       tempFiles.push(audioPath);
       hasAudio = true;
-      console.log('[video-builder] Using narration audio');
-
-      // Mix narration with vibe-based background music for full duration
-      if (config.vibe) {
-        const bgMusicPath = path.join(OUTPUT_DIR, `${jobId}_bgmusic.wav`);
-        try {
-          const bgBuffer = generateSynthAudioWav(TARGET_DURATION, config.vibe);
-          await fs.writeFile(bgMusicPath, bgBuffer);
-          tempFiles.push(bgMusicPath);
-
-          const mixedPath = path.join(OUTPUT_DIR, `${jobId}_audio_mixed.mp3`);
-          await mixAudio(audioPath, bgMusicPath, mixedPath);
-          tempFiles.push(mixedPath);
-
-          audioPath = mixedPath;
-          console.log('[video-builder] Mixed narration with background music');
-        } catch (err) {
-          console.warn('Audio mixing failed, using narration only:', err);
-        }
-      }
+      console.log('[video-builder] Using music track:', config.audio.title);
     } catch {
       console.warn("Audio acquisition failed, will generate synthetic audio");
     }

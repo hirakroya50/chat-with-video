@@ -1,11 +1,12 @@
 import path from 'path'
+import fs from 'fs/promises'
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { analyzeProduct } from '@/lib/deepseek'
 import { searchBackgroundImage } from '@/lib/pexels'
 import { searchGifs } from '@/lib/giphy'
-import { generateNarration } from '@/lib/tts'
+import { searchMusic } from '@/lib/pixabay'
 import { buildVideo } from '@/lib/video-builder'
 
 export async function POST(req: NextRequest) {
@@ -40,15 +41,24 @@ export async function POST(req: NextRequest) {
     // Step 1: AI Analysis
     const analysis = await analyzeProduct(message.content)
 
-    // Step 2: Fetch assets in parallel (audio uses TTS narration)
-    const narrationText = `${analysis.tagline}. ${analysis.productName}. ${analysis.description}`
-    const narrationPath = path.join(process.cwd(), 'public', 'generated', `${messageId}_narration.mp3`)
-    const [background, gifs, narration] = await Promise.all([
+    // Step 2: Fetch assets in parallel (audio uses free Pixabay trending music)
+    const [background, gifs, musicTrack] = await Promise.all([
       searchBackgroundImage(analysis.keywords.join(' ')),
       searchGifs(analysis.keywords.join(' ')),
-      generateNarration(narrationText, narrationPath),
+      searchMusic(analysis.keywords.join(' '), analysis.vibe),
     ])
-    const audio = narration ? { url: narrationPath, duration: narration.duration, title: 'Narration' } : null
+
+    // If Pixabay music found, use it; otherwise fall back to synthetic audio (built into video-builder)
+    let audio = null
+    if (musicTrack) {
+      const musicPath = path.join(process.cwd(), 'public', 'generated', `${messageId}_music.mp3`)
+      const musicRes = await fetch(musicTrack.url)
+      if (musicRes.ok) {
+        const musicBuffer = Buffer.from(await musicRes.arrayBuffer())
+        await fs.writeFile(musicPath, musicBuffer)
+        audio = { url: musicPath, duration: musicTrack.duration, title: musicTrack.title }
+      }
+    }
 
     if (!background) {
       throw new Error('Could not find suitable background image')
